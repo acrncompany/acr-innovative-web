@@ -1,4 +1,4 @@
-// Prisma schema for the ACR Innovative website (MySQL).
+// Prisma schema for the ACR Innovative website (PostgreSQL).
 // Conventions:
 //  - sortOrder: lower numbers appear first.
 //  - status: DRAFT items are never shown on the public site.
@@ -10,8 +10,9 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL") // direct (non-pooled) connection used by prisma migrate
 }
 
 enum Status {
@@ -170,7 +171,7 @@ model ContentBlock {
   blockKey  String    @db.VarChar(100)
   label     String    @db.VarChar(200) // human label shown in the admin
   type      BlockType @default(TEXT)
-  value     String    @default("") @db.LongText
+  value     String    @default("") @db.Text
   mediaId   Int?
   sortOrder Int       @default(0)
   updatedAt DateTime  @updatedAt
@@ -257,7 +258,7 @@ model Service {
   summary         String          @db.Text // card text on /services
   homeSummary     String?         @db.Text // shorter card text on the home page (falls back to summary)
   homeSortOrder   Int             @default(0) // order among showOnHome services
-  body            String          @db.LongText // rich text (HTML), sanitised on save and render
+  body            String          @db.Text // rich text (HTML), sanitised on save and render
   showOnHome      Boolean         @default(false)
   status          Status          @default(PUBLISHED)
   sortOrder       Int             @default(0)
@@ -290,7 +291,7 @@ model Post {
   slug            String       @unique @db.VarChar(270)
   excerpt         String       @db.Text // listing text (paragraphs separated by a blank line)
   homeSummary     String?      @db.Text // shorter text for the home page cards
-  body            String       @db.LongText // rich text (HTML)
+  body            String       @db.Text // rich text (HTML)
   coverId         Int?
   authorName      String       @db.VarChar(150)
   status          Status       @default(DRAFT)
@@ -320,7 +321,7 @@ model Job {
   location        String    @db.VarChar(150)
   employmentType  String    @db.VarChar(80) // Full-time, Internship...
   department      String?   @db.VarChar(120)
-  description     String    @db.LongText // rich text
+  description     String    @db.Text // rich text
   status          Status    @default(DRAFT)
   closingDate     DateTime?
   sortOrder       Int       @default(0)

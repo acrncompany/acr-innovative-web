@@ -16,6 +16,7 @@
     "seed:content": "tsx prisma/seed/initial-content.ts",
     "seed:admin": "tsx prisma/seed/admin-user.ts",
     "seed:build-assets": "tsx scripts/build-seed-assets.ts",
+    "restore:assets": "tsx scripts/restore-assets.ts",
     "admin:reset-password": "tsx src/cli/reset-admin-password.ts",
     "mail:ethereal": "tsx src/cli/ethereal-account.ts",
     "mail:test": "tsx src/cli/send-test-email.ts",

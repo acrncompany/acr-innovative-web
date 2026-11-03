@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AdminApiModule } from './admin-api/admin-api.module';
 import { AuthModule } from './auth/auth.module';
 import { FormsModule } from './forms/forms.module';
+import { HealthController } from './health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { PublicModule } from './public/public.module';
 import { FaviconController } from './seo/favicon.controller';
@@ -18,6 +19,6 @@ import { SeoController } from './seo/seo.controller';
     PublicModule,
     FormsModule,
   ],
-  controllers: [SeoController, FaviconController],
+  controllers: [SeoController, FaviconController, HealthController],
 })
 export class AppModule {}

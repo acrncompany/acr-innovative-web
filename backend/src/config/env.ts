@@ -42,6 +42,8 @@ export const env = {
   siteUrl: (process.env.SITE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, ''),
   trustProxy: process.env.TRUST_PROXY ?? '1',
   databaseUrl: required('DATABASE_URL'),
+  /** Direct (non-pooled) PostgreSQL address, used by `prisma migrate` and backups. Falls back to DATABASE_URL when not set. */
+  directUrl: process.env.DIRECT_URL?.trim() || required('DATABASE_URL'),
   jwtSecret: required('JWT_SECRET'),
   /** Admin login cookie lifetime. */
   sessionHours: 12,

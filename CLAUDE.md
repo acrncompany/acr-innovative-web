@@ -1,6 +1,6 @@
 # ACR Innovative website: project guide
 
-Rebuild of acrinnovative.com (old static site is in `reference/acrinnovative-static/`, READ-ONLY and git-ignored). Content comes from MySQL and is edited by the founder in an Angular admin. The owner knows NestJS/Angular, not PHP: keep code conventional and well-commented.
+Rebuild of acrinnovative.com (old static site is in `reference/acrinnovative-static/`, READ-ONLY and git-ignored). Content comes from PostgreSQL and is edited by the founder in an Angular admin. The owner knows NestJS/Angular, not PHP: keep code conventional and well-commented.
 
 ## Layout
 - `backend/` NestJS + Prisma + Handlebars views + design assets (`backend/public`). Serves the public site (SSR), `/api`, `/uploads`, and the built admin at `/admin`.
@@ -9,7 +9,7 @@ Rebuild of acrinnovative.com (old static site is in `reference/acrinnovative-sta
 
 ## Hard constraints (Hostinger Business shared hosting, Node app)
 - ONE Node process. No Redis, workers, Docker, root, or new paid services (ask before adding any, or before changing the stack).
-- MySQL via Prisma. Read PORT and all secrets from env; `.env.example` is committed, `.env` never is. `TRUST_PROXY=1` so rate limits/logs use the real client IP.
+- PostgreSQL via Prisma (`DATABASE_URL` + `DIRECT_URL`; Hostinger shared hosting has no Postgres, use an external service). Read PORT and all secrets from env; `.env.example` is committed, `.env` never is. `TRUST_PROXY=1` so rate limits/logs use the real client IP.
 - Redeploys may replace the app folder: uploads live OUTSIDE it (`UPLOAD_DIR`, served at `/uploads`); CVs in `PRIVATE_DIR` are never served and only downloadable through an authenticated admin endpoint.
 - Images: DB stores only a `Media` row (path + alt). Allowed uploads JPG/PNG/WebP, 5 MB, resized and converted to WebP with sharp, unique names. If sharp fails to load, store the original and skip resizing (never crash). Alt text required. Media still referenced anywhere cannot be deleted (409 with a "used in" list).
 - Rich text is sanitised (`backend/src/common/sanitize.ts`) when saved AND when rendered.
@@ -61,7 +61,7 @@ Nest 11.2.7 (core/common/platform-express), Prisma + @prisma/client 6.19.3, shar
 - `npm run package` -> `scripts/package.js` builds everything and writes `release/acr-site-<date>.zip` (backend dist + dist-admin + views + public + prisma + src + scripts/backup.js + package files; NO node_modules, NO .env; the zip is built in Node with jszip so it works on any OS). The server runs `npm install --omit=dev` itself (sharp/Prisma get the server's own binaries). `postinstall` runs `prisma generate`; `prisma` and `tsx` are runtime dependencies because the server runs migrations, seeds and maintenance commands (TypeScript in `src/` run with tsx).
 - Settings: real env vars > file named by `ENV_FILE` (server: /home/<user>/acr-data/.env, OUTSIDE the app folder) > backend/.env (dev). All loading goes through `src/config/load-env.ts` (imported first by env.ts, seeds, CLIs); `scripts/backup.js` and `scripts/prisma-env.js` replicate it. On Hostinger only `NODE_ENV` and `ENV_FILE` are entered in the panel. Use `npm run migrate:deploy` (not bare prisma) so DATABASE_URL is found.
 - `env.ts` refuses to start in production when UPLOAD_DIR / PRIVATE_DIR are missing, inside the app folder, inside each other, or PRIVATE_DIR inside public/ or dist-admin/; JWT_SECRET must be >= 32 chars; non-https SITE_URL only warns (admin cookie is Secure so login needs https). `NOINDEX_SITE=true` = X-Robots-Tag noindex on every response + robots.txt `Disallow: /` (for the test address; remove when live).
-- `npm run doctor [-- --mail]` (src/cli/doctor.ts) checks Node, settings, data folders, built files, DB + migrations + seed + admin, sharp, SMTP, backups, and explains fixes. `npm run backup` (scripts/backup.js) -> BACKUP_DIR/acr-backup-<date>.tar.gz (mysqldump via MYSQL_PWD env + uploads + private CVs; keeps BACKUP_KEEP_DAYS, newest 3 always). Restore steps are in DEPLOY.md.
+- `npm run doctor [-- --mail]` (src/cli/doctor.ts) checks Node, settings, data folders, built files, DB + migrations + seed + admin, sharp, SMTP, backups, and explains fixes. `npm run backup` (scripts/backup.js) -> BACKUP_DIR/acr-backup-<date>.tar.gz (pg_dump via PGPASSWORD env, `PG_DUMP_PATH` optional, + uploads + private CVs; keeps BACKUP_KEEP_DAYS, newest 3 always). Restore steps are in DEPLOY.md.
 - Windows gotcha for scripts using GNU tar (Git Bash): pass RELATIVE archive names and forward-slash `-C` paths ("C:" is read as a remote host).
 - Not verifiable here (needs the real hPanel): ZIP upload + entry file, whether the panel runs npm install, SSH node version, cron, domain attach. DEPLOY.md section 14 lists them.
 
@@ -69,6 +69,6 @@ Nest 11.2.7 (core/common/platform-express), Prisma + @prisma/client 6.19.3, shar
 a) scaffold/schema/seed/public pages (done) · b) SEO (done) · c) auth + admin API (done) · d) Angular admin (done) · e) contact/careers forms (done) · f) build/package script + DEPLOY.md + doctor/backup (done). Stop after each phase for review.
 
 ## Local dev notes
-- `backend/.env` (git-ignored) points at XAMPP MySQL `mysql://root:@localhost:3306/acr_innovative_web`.
+- `backend/.env` (git-ignored) must point at a local PostgreSQL (`DATABASE_URL` and `DIRECT_URL`, `postgresql://...`).
 - First run: `cd backend && npm install && npx prisma migrate dev && npm run seed:content && npm run seed:admin && npm run start:dev`.
 - Seeded content images are copied to `UPLOAD_DIR/seed/`.

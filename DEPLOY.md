@@ -1,7 +1,8 @@
 # Putting the ACR website on Hostinger (Business web hosting)
 
 A step-by-step guide. Follow it in order and tick the boxes. Nothing here costs extra: it uses what the
-Hostinger Business plan already includes (Node.js apps, MySQL, a mailbox, SSH, cron jobs).
+Hostinger Business plan already includes (Node.js apps, a mailbox, SSH, cron jobs). The database is **PostgreSQL**,
+which Hostinger shared hosting does not provide: use a PostgreSQL service (see Section 3).
 
 **How much was tested?** Every command below that runs on *your computer or in SSH* was tested in a simulated server
 (unzip the release → `npm install` → migrate → seed → start in production mode → full test suites → backup → restore).
@@ -22,7 +23,7 @@ button even if the label differs. Section 14 lists the few things to double-chec
                                              ├─ private/   CVs (private, never on the web)
                                              ├─ backups/   backup files
                                              └─ .env       the settings/passwords (private)
-                                          MySQL database   all text content, messages, applications
+                                          PostgreSQL database   all text content, messages, applications
 ```
 
 The golden rule: **the app folder can be deleted and re-uploaded at any time without losing anything**, because
@@ -58,15 +59,21 @@ gets the right build for Hostinger's computers).
 
 ---
 
-## 3. In hPanel: the database
+## 3. The database (PostgreSQL)
 
-1. hPanel → **Databases → Management** (MySQL Databases).
-2. Create a database and a database user. Hostinger adds a prefix, so you get names like `u123456789_acr` (database)
-   and `u123456789_acruser` (user).
-3. **Use a password with only letters and numbers** (Hostinger's generator can include symbols). If it has symbols, see the note in Section 5.
-4. Write down: **database name, user, password**. The host is `localhost`.
+The site uses **PostgreSQL**. Hostinger shared hosting only offers MySQL, so the database lives on a PostgreSQL service the app can reach over the internet
+(for example a managed PostgreSQL such as Supabase, Neon or your own VPS). Pick one in the same region as the Node app to keep pages fast.
 
-- [ ] Database, user and password noted.
+1. Create a PostgreSQL database and a user with full rights on it.
+2. **Use a password with only letters and numbers** if you can. If it has symbols, see the note in Section 5.
+3. Write down **two addresses**:
+   - `DATABASE_URL`: the address the app uses (the pooled one, if the service has a pooler).
+   - `DIRECT_URL`: the direct, non-pooled address, used for migrations and backups. Without a pooler it is the same as `DATABASE_URL`.
+   Format: `postgresql://USER:PASSWORD@HOST:5432/DATABASE_NAME` (add `?sslmode=require` if the service demands SSL).
+4. If the service restricts which IP addresses may connect, allow the Hostinger server's IP.
+5. For backups, the `pg_dump` program must exist on the server (check with `which pg_dump` in SSH; it must be the same major version as the database or newer).
+
+- [ ] Database address(es), user and password noted.
 
 ---
 
@@ -108,7 +115,8 @@ SITE_URL=https://test.acrinnovative.com
 NOINDEX_SITE=true
 TRUST_PROXY=1
 
-DATABASE_URL="mysql://<db user>:<db password>@localhost:3306/<db name>"
+DATABASE_URL="postgresql://<db user>:<db password>@<db host>:5432/<db name>"
+DIRECT_URL="postgresql://<db user>:<db password>@<db host>:5432/<db name>"
 
 UPLOAD_DIR=/home/<your user>/acr-data/uploads
 PRIVATE_DIR=/home/<your user>/acr-data/private
@@ -309,9 +317,9 @@ Hostinger's own backups (hPanel → Backups) are a useful extra but are not a re
 1. Upload/choose the backup file and unpack it: `mkdir -p ~/restore && tar -xzf acr-backup-….tar.gz -C ~/restore` — you get `database.sql`, `uploads/` and `private/`.
 2. **Database** (this replaces what is there): `acr` then
    ```bash
-   mysql -h localhost -u <db user> -p <db name> < ~/restore/database.sql
+   psql "$DIRECT_URL" < ~/restore/database.sql
    ```
-   (it asks for the database password)
+   (the dump has no `DROP` statements: restore into an EMPTY database, e.g. recreate it first or use a spare one)
 3. **Pictures and CVs**: `cp -a ~/restore/uploads/. ~/acr-data/uploads/` and `cp -a ~/restore/private/. ~/acr-data/private/`
 4. Restart the app; run `npm run doctor`.
 
@@ -373,7 +381,7 @@ Content (pages, services, articles, jobs, pictures, settings, inbox) is edited i
 | `npm install` fails or is killed | Retry; make sure Node 20/22 is selected; try `npm install --omit=dev --no-audit --no-fund --prefer-offline`; contact Hostinger support if processes are limited. |
 | Uploaded pictures disappear after an update | They were stored inside the app folder. The app now refuses that setup; check `UPLOAD_DIR`. |
 | No email arrives | `npm run mail:test` shows the exact error. Check `SMTP_*`, that the mailbox exists, and the spam folder. The messages are always saved in the Inbox regardless. |
-| `mysqldump` not found when backing up | `which mysqldump` in SSH; set `MYSQLDUMP_PATH=/full/path/mysqldump` in `~/acr-data/.env`. |
+| `pg_dump` not found when backing up | `which pg_dump` in SSH; set `PG_DUMP_PATH=/full/path/pg_dump` in `~/acr-data/.env`. If it reports a version mismatch, install a `pg_dump` at least as new as the database server. |
 | Google does not list the site | `NOINDEX_SITE` still set, or sitemap not submitted. Allow days to weeks. |
 
 **Please verify in your own hPanel (I could not test inside Hostinger):**
@@ -382,7 +390,7 @@ Content (pages, services, articles, jobs, pictures, settings, inbox) is edited i
 3. Whether the panel provides the `PORT` itself (normal). If the site does not answer, check Hostinger's note for your app type about the port.
 4. How to **change the environment variables** and **restart** the app, and where the app's **Logs** are.
 5. The command to see the right **Node.js 20/22 in SSH** (`node -v`). If SSH shows an old version, ask Hostinger chat: "How do I use Node 22 in SSH for my Node.js app?"
-6. That **`mysqldump`** and **cron jobs** are available on your plan (they normally are).
+6. That **`pg_dump`** (or a way to install it) and **cron jobs** are available on your plan (they normally are).
 7. The exact **path of the app folder** (use `find ~ -maxdepth 4 -name BUILD-INFO.txt`).
 8. How to **attach the domain** to the Node.js app (and remove the old static site).
 

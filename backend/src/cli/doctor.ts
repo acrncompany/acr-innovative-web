@@ -37,7 +37,8 @@ function checkSettings() {
     add('fail', `${name} is not set. ${hint}`);
     return false;
   };
-  need('DATABASE_URL', 'Format: mysql://USER:PASSWORD@localhost:3306/DATABASE_NAME');
+  need('DATABASE_URL', 'Format: postgresql://USER:PASSWORD@HOST:5432/DATABASE_NAME');
+  if (!process.env.DIRECT_URL?.trim()) add('fail', 'DIRECT_URL is not set. It is the direct (non-pooled) PostgreSQL address used by migrations and backups; without a pooler it is the same as DATABASE_URL.');
   if (need('JWT_SECRET', 'A long random text, at least 32 characters.')) {
     const len = process.env.JWT_SECRET!.length;
     if (len < 32) add(isProd ? 'fail' : 'warn', `JWT_SECRET is only ${len} characters; use at least 32.`);
@@ -106,7 +107,7 @@ async function checkDatabase() {
   }
   try {
     await prisma.$queryRaw`SELECT 1`;
-    add('ok', 'Connected to MySQL');
+    add('ok', 'Connected to PostgreSQL');
   } catch (e) {
     await prisma.$disconnect().catch(() => undefined);
     return add('fail', `Cannot connect to the database: ${(e as Error).message.split('\n').slice(-2).join(' ').trim()}  Check the user name, password (special characters must be URL-encoded, e.g. @ = %40), host and database name in DATABASE_URL.`);

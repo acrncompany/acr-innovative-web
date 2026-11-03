@@ -5,16 +5,16 @@
  *   npm run backup            (or:  node scripts/backup.js)
  *
  * Creates  <BACKUP_DIR>/acr-backup-YYYY-MM-DD_HHMM.tar.gz  with inside:
- *     database.sql        every table (MySQL dump)
+ *     database.sql        every table (PostgreSQL dump)
  *     <uploads folder>/   the pictures uploaded in the admin
  *     <private folder>/   the CVs (personal data: treat the backup file as confidential)
  * and deletes backups older than BACKUP_KEEP_DAYS (default 14), always keeping the newest 3.
  *
- * Settings come from the same environment as the website (DATABASE_URL, UPLOAD_DIR, PRIVATE_DIR) plus optional:
+ * Settings come from the same environment as the website (DIRECT_URL or DATABASE_URL, UPLOAD_DIR, PRIVATE_DIR) plus optional:
  *   BACKUP_DIR         where to put the files (default: a "backups" folder next to the uploads folder)
  *   BACKUP_KEEP_DAYS   how long to keep them (default 14)
- *   MYSQLDUMP_PATH     full path of the mysqldump program if it is not found automatically
- * Needs the `mysqldump` and `tar` programs (both are available on Hostinger's SSH and in cron jobs).
+ *   PG_DUMP_PATH       full path of the pg_dump program if it is not found automatically
+ * Needs the `pg_dump` and `tar` programs (pg_dump must be the same major version as the database server or newer).
  * Exit code 0 = success; anything else = failure (a cron job will then email you the message).
  */
 const { spawnSync } = require('child_process');
@@ -44,7 +44,8 @@ const stamp = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 
 async function main() {
   // ---- settings
-  if (!process.env.DATABASE_URL) fail('DATABASE_URL is not set.');
+  const dbUrl = process.env.DIRECT_URL || process.env.DATABASE_URL; // pg_dump needs a direct (non-pooled) connection
+  if (!dbUrl) fail('DIRECT_URL (or DATABASE_URL) is not set.');
   if (!process.env.UPLOAD_DIR || !process.env.PRIVATE_DIR) fail('UPLOAD_DIR and PRIVATE_DIR must be set (the same values the website uses).');
   const uploadDir = path.resolve(appDir, process.env.UPLOAD_DIR);
   const privateDir = path.resolve(appDir, process.env.PRIVATE_DIR);
@@ -55,9 +56,9 @@ async function main() {
   }
   let db;
   try {
-    db = new URL(process.env.DATABASE_URL);
+    db = new URL(dbUrl);
   } catch {
-    fail('DATABASE_URL is not a valid address (mysql://user:password@host:3306/database).');
+    fail('DIRECT_URL / DATABASE_URL is not a valid address (postgresql://user:password@host:5432/database).');
   }
   const dbName = decodeURIComponent(db.pathname.replace(/^\//, ''));
 
@@ -72,14 +73,14 @@ async function main() {
     const sqlFile = path.join(work, 'database.sql');
     const out = fs.openSync(sqlFile, 'w');
     const dump = spawnSync(
-      process.env.MYSQLDUMP_PATH || 'mysqldump',
-      ['--single-transaction', '--no-tablespaces', '--default-character-set=utf8mb4', '-h', db.hostname || 'localhost', '-P', db.port || '3306', '-u', decodeURIComponent(db.username), dbName],
-      { stdio: ['ignore', out, 'pipe'], env: { ...process.env, MYSQL_PWD: decodeURIComponent(db.password) }, encoding: 'utf8' },
+      process.env.PG_DUMP_PATH || 'pg_dump',
+      ['--no-owner', '--no-privileges', '-h', db.hostname || 'localhost', '-p', db.port || '5432', '-U', decodeURIComponent(db.username), '-d', dbName],
+      { stdio: ['ignore', out, 'pipe'], env: { ...process.env, PGPASSWORD: decodeURIComponent(db.password), ...(db.searchParams.get('sslmode') ? { PGSSLMODE: db.searchParams.get('sslmode') } : {}) }, encoding: 'utf8' },
     );
     fs.closeSync(out);
-    if (dump.error) fail(`could not run mysqldump (${dump.error.message}). If it is installed elsewhere set MYSQLDUMP_PATH to its full path.`);
-    if (dump.status !== 0) fail(`mysqldump reported: ${(dump.stderr || '').trim() || 'exit code ' + dump.status}`);
-    if (fs.statSync(sqlFile).size < 200) fail('the database dump is empty; check DATABASE_URL.');
+    if (dump.error) fail(`could not run pg_dump (${dump.error.message}). If it is installed elsewhere set PG_DUMP_PATH to its full path.`);
+    if (dump.status !== 0) fail(`pg_dump reported: ${(dump.stderr || '').trim() || 'exit code ' + dump.status}`);
+    if (fs.statSync(sqlFile).size < 200) fail('the database dump is empty; check DIRECT_URL / DATABASE_URL.');
 
     // ---- 2. archive: database + uploads + CVs (uncompressed tar first, then gzip with Node, so no extra program is needed)
     for (const d of [uploadDir, privateDir]) fs.mkdirSync(d, { recursive: true });

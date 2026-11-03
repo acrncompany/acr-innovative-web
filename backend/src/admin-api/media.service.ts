@@ -45,7 +45,8 @@ export class MediaService {
   }
 
   async list(opts: { search?: string; page: number; limit: number }) {
-    const where: Prisma.MediaWhereInput = opts.search ? { OR: [{ alt: { contains: opts.search } }, { path: { contains: opts.search } }] } : {};
+    // PostgreSQL LIKE is case-sensitive, so ask for a case-insensitive match
+    const where: Prisma.MediaWhereInput = opts.search ? { OR: [{ alt: { contains: opts.search, mode: 'insensitive' } }, { path: { contains: opts.search, mode: 'insensitive' } }] } : {};
     const [total, items] = await Promise.all([
       this.prisma.media.count({ where }),
       this.prisma.media.findMany({ where, orderBy: { id: 'desc' }, skip: (opts.page - 1) * opts.limit, take: opts.limit }),
