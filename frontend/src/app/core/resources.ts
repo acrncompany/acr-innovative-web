@@ -24,6 +24,13 @@ export interface FieldDef {
   clearable?: boolean;
   /** Show the field only when this returns true for the current form values. */
   showIf?: (values: any) => boolean;
+  /**
+   * Number field: name of an on/off field in the same form. When that is switched on for an item that did not have it,
+   * this field is filled with the last used position + 1 (the user can still change it).
+   */
+  nextPositionWhen?: string;
+  /** Picture field: hide the "Remove" button (the picture can only be changed). */
+  noRemove?: boolean;
   /** Heading shown above this field and the ones after it (used by the settings screen). */
   section?: string;
 }
@@ -62,13 +69,40 @@ export interface ResourceConfig {
   fixed?: Record<string, string>;
   /** Defaults for new items. */
   defaults?: Record<string, any>;
-  seo?: { kind: 'service' | 'post' | 'job'; titleKey: string; textKey: string };
+  seo?: { kind: 'service' | 'post'; titleKey: string; textKey: string };
   list: ListDef;
   /** Single record without a list (site settings). */
   singleton?: boolean;
   noDelete?: boolean;
-  links?: { label: string; path: string; icon: string }[];
+  /** No "Add" button and no "new" screen. */
+  noCreate?: boolean;
+  /** Refuse to hide the last visible item (the slideshow must never be empty). */
+  keepOneVisible?: boolean;
+  /** Tabs shown above the list. */
+  tabs?: SectionTab[];
 }
+
+/** Tabs above the screens of one sidebar entry. "Page texts" is the page editor of that page. */
+export interface SectionTab {
+  label: string;
+  path: string;
+}
+export const SECTION_TABS: Record<'services' | 'insights' | 'careers', SectionTab[]> = {
+  services: [
+    { label: 'All services', path: '/services' },
+    { label: 'Groups', path: '/services/categories' },
+    { label: 'Page texts', path: '/pages/services' },
+  ],
+  insights: [
+    { label: 'Articles', path: '/insights' },
+    { label: 'Categories', path: '/insights/categories' },
+    { label: 'Page texts', path: '/pages/insights' },
+  ],
+  careers: [
+    { label: 'Jobs', path: '/careers' },
+    { label: 'Page texts', path: '/pages/careers' },
+  ],
+};
 
 const STATUS_OPTIONS = [
   { value: 'PUBLISHED', label: 'Visible on the website' },
@@ -77,13 +111,24 @@ const STATUS_OPTIONS = [
 const status = (hint?: string): FieldDef => ({ key: 'status', label: 'Visibility', type: 'status', options: STATUS_OPTIONS, hint });
 const ICON_HINT = 'The small picture shown on the card.';
 
+/** The settings used every now and then: their own small screen, and also part of the full settings form. */
+const LOGO_FIELDS: FieldDef[] = [
+  { key: 'logoId', label: 'Logo (page header)', type: 'image', section: 'Logos & icons' },
+  { key: 'footerLogoId', label: 'Logo (page footer)', type: 'image' },
+  { key: 'faviconId', label: 'Browser icon (favicon)', type: 'image', hint: 'The tiny icon on browser tabs and phone home screens. A square picture works best (your logo). All the sizes are made automatically.' },
+];
+const CONTACT_FIELDS: FieldDef[] = [
+  { key: 'contactEmail', label: 'Public email address', type: 'email', required: true, max: 200, section: 'Contact', hint: 'Shown on the website. The Careers page has its own copy of this email: change it there too (Careers → Page texts → How to apply, “paragraph 2”).' },
+  { key: 'notificationEmail', label: 'Send form alerts to', type: 'email', required: true, max: 200, hint: 'New messages and job applications are emailed here.' },
+];
+
 const REGISTRY: ResourceConfig[] = [
   // ------------------------------------------------------------------ services
   {
     key: 'services', endpoint: '/services', title: 'Services', singular: 'service', basePath: '/services',
     help: 'Each service has its own page on the website. Drag to change the order within a group.',
     seo: { kind: 'service', titleKey: 'title', textKey: 'summary' },
-    links: [{ label: 'Service groups', path: '/services/categories', icon: 'folder' }],
+    tabs: SECTION_TABS.services,
     defaults: { status: 'PUBLISHED', showOnHome: false, icon: 'fas fa-building' },
     fields: [
       { key: 'categoryId', label: 'Group', type: 'select', required: true, optionsFrom: 'serviceCategories', hint: 'Services are listed on the Services page under these headings.' },
@@ -93,7 +138,7 @@ const REGISTRY: ResourceConfig[] = [
       { key: 'body', label: 'Full description', type: 'richtext', hint: 'Shown on this service’s own page.' },
       { key: 'showOnHome', label: 'Show on the home page', type: 'bool', hint: 'Home page shows its chosen services in a row of cards.' },
       { key: 'homeSummary', label: 'Shorter text for the home page', type: 'textarea', max: 2000, rows: 2, showIf: (v) => !!v.showOnHome, hint: 'Optional. If empty, the short description is used.' },
-      { key: 'homeSortOrder', label: 'Position on the home page', type: 'number', showIf: (v) => !!v.showOnHome, hint: '1 appears first.' },
+      { key: 'homeSortOrder', label: 'Position on home page', type: 'number', required: true, showIf: (v) => !!v.showOnHome, nextPositionWhen: 'showOnHome', hint: 'The lowest number appears first.' },
       status(),
     ],
     list: {
@@ -103,7 +148,7 @@ const REGISTRY: ResourceConfig[] = [
   },
   {
     key: 'serviceCategories', endpoint: '/service-categories', title: 'Service groups', singular: 'group', basePath: '/services/categories',
-    backPath: '/services', backLabel: 'Services',
+    tabs: SECTION_TABS.services,
     help: 'The headings on the Services page (for example “Financial & Taxation”).',
     fields: [
       { key: 'title', label: 'Group name', type: 'text', required: true, max: 150 },
@@ -117,7 +162,7 @@ const REGISTRY: ResourceConfig[] = [
     key: 'posts', endpoint: '/posts', title: 'Insights', singular: 'article', basePath: '/insights',
     help: 'Articles shown on the Insights page. Drafts are hidden from visitors.',
     seo: { kind: 'post', titleKey: 'title', textKey: 'excerpt' },
-    links: [{ label: 'Article categories', path: '/insights/categories', icon: 'label' }],
+    tabs: SECTION_TABS.insights,
     defaults: { status: 'DRAFT', showOnHome: false, authorName: 'ACR Team' },
     fields: [
       { key: 'title', label: 'Title', type: 'text', required: true, max: 250 },
@@ -138,7 +183,7 @@ const REGISTRY: ResourceConfig[] = [
   },
   {
     key: 'postCategories', endpoint: '/post-categories', title: 'Article categories', singular: 'category', basePath: '/insights/categories',
-    backPath: '/insights', backLabel: 'Insights',
+    tabs: SECTION_TABS.insights,
     fields: [
       { key: 'name', label: 'Category name', type: 'text', required: true, max: 100 },
       { key: 'slug', label: 'Web address part', type: 'text', max: 120, hint: 'Leave empty to create it from the name.' },
@@ -149,8 +194,8 @@ const REGISTRY: ResourceConfig[] = [
   // ------------------------------------------------------------------ careers
   {
     key: 'jobs', endpoint: '/jobs', title: 'Job openings', singular: 'job', basePath: '/careers',
-    help: 'Published jobs appear on the Careers page with an application form. Applications arrive in the Inbox.',
-    seo: { kind: 'job', titleKey: 'title', textKey: 'description' },
+    help: 'Published jobs appear on the Careers page with an application form. Applications arrive under “Applications”.',
+    tabs: SECTION_TABS.careers,
     defaults: { status: 'DRAFT', employmentType: 'Full-time' },
     fields: [
       { key: 'title', label: 'Job title', type: 'text', required: true, max: 200 },
@@ -166,27 +211,22 @@ const REGISTRY: ResourceConfig[] = [
 
   // ------------------------------------------------------------------ home page lists
   {
-    key: 'slides', endpoint: '/hero-slides', title: 'Home page slideshow', singular: 'slide', basePath: '/lists/slides', backPath: '/home-sections', backLabel: 'Home page',
-    help: 'The big pictures at the top of the home page. The first slide holds the main page heading.',
-    defaults: { status: 'PUBLISHED' },
+    key: 'slides', endpoint: '/hero-slides', title: 'Home page slideshow', singular: 'slide', basePath: '/lists/slides', backPath: '/pages/home', backLabel: 'Home page',
+    help: 'The big pictures at the top of the home page. At least one slide must stay visible.',
+    noCreate: true, noDelete: true, keepOneVisible: true,
     fields: [
-      { key: 'imageId', label: 'Background picture', type: 'image', hint: 'Wide pictures (about 1920 × 700) work best.' },
+      { key: 'imageId', label: 'Background picture', type: 'image', noRemove: true, hint: '1920x1080, subject in the centre' },
       { key: 'heading', label: 'Heading', type: 'textarea', required: true, max: 300, rows: 2, hint: 'Press Enter to start a new line.' },
       { key: 'accentText', label: 'Highlighted second line', type: 'text', max: 200, hint: 'Optional. Shown in gold under the heading.' },
-      { key: 'lead', label: 'Large sub-heading', type: 'text', required: true, max: 500 },
-      { key: 'body', label: 'Description', type: 'textarea', required: true, max: 1000, rows: 3 },
-      { key: 'cta1Label', label: 'First button text', type: 'text', max: 100, section: 'Buttons' },
-      { key: 'cta1Url', label: 'First button link', type: 'link', max: 300, placeholder: '/services' },
-      { key: 'cta2Label', label: 'Second button text', type: 'text', max: 100 },
-      { key: 'cta2Url', label: 'Second button link', type: 'link', max: 300, placeholder: '/contact' },
-      status(),
+      { key: 'lead', label: 'Large sub-heading', type: 'text', required: true, max: 500, hint: 'Not shown on phones' },
+      { key: 'body', label: 'Description', type: 'textarea', max: 1000, rows: 3, hint: 'Optional. Not shown on phones' },
     ],
-    list: { primary: (r) => String(r.heading).replace(/\n/g, ' '), secondary: (r) => r.lead, thumb: (r) => r.image?.path, sortable: true, hasStatus: true, emptyText: 'No slides.' },
+    list: { primary: (r) => String(r.heading).replace(/\n/g, ' '), secondary: (r) => r.lead, thumb: (r) => r.image?.path, hasStatus: true, emptyText: 'No slides.' },
   },
-  statsConfig('home-stats', 'HOME', 'Home page numbers', '/lists/home-stats', '/home-sections', 'Home page', 'The four numbers in the gold bar under the slideshow.'),
-  featureConfig('process', 'HOME_PROCESS', 'Our approach (3 steps)', '/lists/process', '/home-sections', 'Home page', 'The three boxes “Discover / Strategise / Execute”.'),
-  featureConfig('why', 'WHY_CHOOSE', 'Why choose us', '/lists/why', '/home-sections', 'Home page', 'The four boxes under “Why leading businesses choose ACR”.'),
-  featureConfig('trust', 'HOME_TRUST', 'Trust badges', '/lists/trust', '/home-sections', 'Home page', 'The three short labels under the services row.', false),
+  statsConfig('home-stats', 'HOME', 'Home page numbers', '/lists/home-stats', '/pages/home', 'Home page', 'The four numbers in the gold bar under the slideshow.'),
+  featureConfig('process', 'HOME_PROCESS', 'Our approach (3 steps)', '/lists/process', '/pages/home', 'Home page', 'The three boxes “Discover / Strategise / Execute”.'),
+  featureConfig('why', 'WHY_CHOOSE', 'Why choose us', '/lists/why', '/pages/home', 'Home page', 'The four boxes under “Why leading businesses choose ACR”.'),
+  featureConfig('trust', 'HOME_TRUST', 'Trust badges', '/lists/trust', '/pages/home', 'Home page', 'The three short labels under the services row.', false),
 
   // ------------------------------------------------------------------ other pages' lists
   featureConfig('pillars', 'ABOUT_PILLAR', 'Mission, vision & values', '/lists/pillars', '/pages/about', 'About page', 'The three columns on the About page.'),
@@ -247,6 +287,12 @@ const REGISTRY: ResourceConfig[] = [
   menuConfig('menu-header', 'HEADER', 'Top menu', '/settings/menu-header'),
   menuConfig('menu-footer', 'FOOTER', 'Footer menu', '/settings/menu-footer'),
   {
+    key: 'contact-logo', endpoint: '/settings', title: 'Contact and logo', singular: 'settings', basePath: '/settings/contact', backPath: '/settings', backLabel: 'Settings', singleton: true,
+    fields: [...CONTACT_FIELDS, ...LOGO_FIELDS],
+    list: { primary: () => '', emptyText: '' },
+  },
+  // Every business field. Not linked from the menus: open /admin/settings/general directly.
+  {
     key: 'settings', endpoint: '/settings', title: 'Website details', singular: 'settings', basePath: '/settings/general', backPath: '/settings', backLabel: 'Settings', singleton: true,
     fields: [
       { key: 'siteName', label: 'Full business name', type: 'text', required: true, max: 200, section: 'Business name' },
@@ -256,12 +302,9 @@ const REGISTRY: ResourceConfig[] = [
       { key: 'tagline', label: 'Tagline', type: 'text', required: true, max: 300 },
       { key: 'foundingYear', label: 'Year founded', type: 'text', max: 10 },
       { key: 'orgDescription', label: 'Short business description', type: 'textarea', max: 500, rows: 3, hint: 'Used by Google to understand your business.' },
-      { key: 'logoId', label: 'Logo (page header)', type: 'image', section: 'Logos & icons' },
-      { key: 'footerLogoId', label: 'Logo (page footer)', type: 'image' },
-      { key: 'faviconId', label: 'Browser icon (favicon)', type: 'image', hint: 'The tiny icon on browser tabs and phone home screens. A square picture works best (your logo). All the sizes are made automatically.' },
-      { key: 'contactEmail', label: 'Public email address', type: 'email', required: true, max: 200, section: 'Contact & footer', hint: 'Shown on the website.' },
-      { key: 'notificationEmail', label: 'Send form alerts to', type: 'email', required: true, max: 200, hint: 'New messages and job applications are emailed here.' },
-      { key: 'headerButtonLabel', label: 'Header button text', type: 'text', required: true, max: 100 },
+      ...LOGO_FIELDS,
+      ...CONTACT_FIELDS,
+      { key: 'headerButtonLabel', label: 'Header button text', type: 'text', required: true, max: 100, section: 'Header & footer' },
       { key: 'headerButtonUrl', label: 'Header button link', type: 'link', required: true, max: 300 },
       { key: 'footerText', label: 'Copyright line', type: 'text', required: true, max: 1000, hint: '{year} is replaced by the current year automatically.' },
       { key: 'defaultMetaTitleSuffix', label: 'Name added to page titles', type: 'text', required: true, max: 200, section: 'Google & sharing defaults', hint: 'Page titles look like “About Us — This name”.' },
@@ -327,31 +370,57 @@ function menuConfig(key: string, location: string, title: string, basePath: stri
 }
 
 export const RESOURCES: Record<string, ResourceConfig> = Object.fromEntries(REGISTRY.map((r) => [r.key, r]));
-export const resourceKeys = REGISTRY.map((r) => r.key);
-
-/** Links from each fixed page's editor to the lists that belong to that page. */
-export const PAGE_LISTS: Record<string, { label: string; path: string; icon: string }[]> = {
+/**
+ * The collapsible sections of each page editor, in the order they appear on the website.
+ * `prefixes`: a text belongs to the section when its block key starts with one of these ("about_title" -> about).
+ * `lists`: the lists shown in that part of the page, reached with an "Edit list" button.
+ * A block that matches no section is shown under "Other texts", so nothing can disappear.
+ */
+export interface PageSection {
+  title: string;
+  prefixes?: string[];
+  lists?: { label: string; path: string }[];
+}
+export const PAGE_SECTIONS: Record<string, PageSection[]> = {
   home: [
-    { label: 'Slideshow', path: '/lists/slides', icon: 'slideshow' },
-    { label: 'Numbers bar', path: '/lists/home-stats', icon: 'pin' },
-    { label: 'Our approach', path: '/lists/process', icon: 'timeline' },
-    { label: 'Why choose us', path: '/lists/why', icon: 'thumb_up' },
-    { label: 'Trust badges', path: '/lists/trust', icon: 'verified' },
-    { label: 'Services on the home page', path: '/services', icon: 'handyman' },
+    { title: 'Slideshow', lists: [{ label: 'Slides', path: '/lists/slides' }] },
+    { title: 'Numbers bar', lists: [{ label: 'Numbers', path: '/lists/home-stats' }] },
+    { title: 'Core services', prefixes: ['services'], lists: [{ label: 'Trust badges', path: '/lists/trust' }, { label: 'Services', path: '/services' }] },
+    { title: 'About ACR', prefixes: ['about'] },
+    { title: 'Our approach', prefixes: ['process'], lists: [{ label: 'The 3 steps', path: '/lists/process' }] },
+    { title: 'Why choose us', prefixes: ['why'], lists: [{ label: 'Reasons', path: '/lists/why' }] },
+    { title: 'Latest articles', prefixes: ['insights'], lists: [{ label: 'Articles', path: '/insights' }] },
+    { title: 'Call to action (bottom of the page)', prefixes: ['cta'] },
   ],
   about: [
-    { label: 'Mission, vision & values', path: '/lists/pillars', icon: 'flag' },
-    { label: 'Leadership team', path: '/lists/team', icon: 'groups' },
-    { label: 'Team disciplines', path: '/lists/disciplines', icon: 'school' },
-    { label: 'Numbers', path: '/lists/about-stats', icon: 'pin' },
+    { title: 'Introduction', prefixes: ['hero'] },
+    { title: 'Mission, vision & values', lists: [{ label: 'Mission, vision & values', path: '/lists/pillars' }] },
+    { title: 'Leadership & team', prefixes: ['team'], lists: [{ label: 'Leadership team', path: '/lists/team' }, { label: 'Team disciplines', path: '/lists/disciplines' }] },
+    { title: 'Track record', prefixes: ['track'], lists: [{ label: 'Numbers', path: '/lists/about-stats' }] },
   ],
-  'how-we-work': [{ label: 'The steps', path: '/lists/steps', icon: 'format_list_numbered' }],
+  'how-we-work': [
+    { title: 'Introduction', prefixes: ['hero'] },
+    { title: 'The steps', lists: [{ label: 'Steps', path: '/lists/steps' }] },
+    { title: 'Call to action (bottom of the page)', prefixes: ['cta'] },
+  ],
+  services: [
+    { title: 'Introduction', prefixes: ['hero'] },
+    { title: 'Call to action (bottom of the page)', prefixes: ['cta'] },
+  ],
+  insights: [
+    { title: 'Introduction', prefixes: ['hero'] },
+    { title: 'Call to action (bottom of the page)', prefixes: ['cta'] },
+  ],
   careers: [
-    { label: 'Job openings', path: '/careers', icon: 'work' },
-    { label: 'Why join us', path: '/lists/perks', icon: 'favorite' },
-    { label: 'Areas we hire in', path: '/lists/areas', icon: 'category' },
+    { title: 'Introduction', prefixes: ['hero'], lists: [{ label: 'Why join us', path: '/lists/perks' }] },
+    { title: 'How to apply', prefixes: ['apply'], lists: [{ label: 'Areas we hire in', path: '/lists/areas' }] },
+    { title: 'Current openings', prefixes: ['jobs'], lists: [{ label: 'Jobs', path: '/careers' }] },
+    { title: 'Application form', prefixes: ['form', 'consent'] },
   ],
-  services: [{ label: 'Manage services', path: '/services', icon: 'handyman' }],
-  insights: [{ label: 'Manage articles', path: '/insights', icon: 'article' }],
-  contact: [{ label: 'Offices & phone numbers', path: '/settings/offices', icon: 'location_on' }],
+  contact: [
+    { title: 'Introduction', prefixes: ['hero'] },
+    { title: 'Offices', lists: [{ label: 'Offices & phone numbers', path: '/settings/offices' }] },
+    { title: 'Email', prefixes: ['email'] },
+    { title: 'Contact form', prefixes: ['form', 'consent'] },
+  ],
 };

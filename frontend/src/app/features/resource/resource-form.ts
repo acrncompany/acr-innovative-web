@@ -42,7 +42,7 @@ function toLocalInput(iso: string | null | undefined): string {
       <app-page-header [title]="title()" [help]="isNew() ? '' : (config.help ?? '')" [back]="config.backPath ?? config.basePath" [backLabel]="config.backLabel ?? config.title">
         @if (viewUrl(); as u) {
           <a mat-stroked-button [href]="u" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon> View on website</a>
-        } @else if (!isNew() && config.seo && item()?.status === 'DRAFT') {
+        } @else if (!isNew() && item()?.viewUrl && item()?.status === 'DRAFT') {
           <span class="draft-note"><mat-icon>visibility_off</mat-icon> Hidden: not on the website yet</span>
         }
         @if (!isNew() && !config.noDelete && !config.singleton) {
@@ -63,7 +63,7 @@ function toLocalInput(iso: string | null | undefined): string {
         </mat-card>
 
         @if (config.seo; as seo) {
-          <app-seo-panel [form]="f" [kind]="seo.kind" [titleKey]="seo.titleKey" [textKey]="seo.textKey" [hasSlug]="true" />
+          <app-seo-panel [form]="f" [kind]="seo.kind" [titleKey]="seo.titleKey" [textKey]="seo.textKey" />
         }
 
         <div class="bar">
@@ -105,6 +105,8 @@ export class ResourceForm extends UnsavedChangesBase implements OnInit {
   /** Current values, as a signal, so "show only if..." fields react while typing. */
   private readonly values = signal<Record<string, any>>({});
   private id: string | null = null;
+  /** Next free position for fields with `nextPositionWhen` (see core/resources.ts). */
+  private readonly nextPositions: Record<string, number> = {};
 
   readonly isNew = computed(() => !this.config.singleton && !this.item());
   readonly visibleFields = computed(() => this.config.fields.filter((f) => !f.showIf || f.showIf(this.values())));
@@ -126,7 +128,7 @@ export class ResourceForm extends UnsavedChangesBase implements OnInit {
     this.config = RESOURCES[this.route.snapshot.data['resource']];
     this.id = this.route.snapshot.paramMap.get('id');
     try {
-      await this.loadOptions();
+      await Promise.all([this.loadOptions(), this.loadNextPositions()]);
       const item = this.config.singleton
         ? await firstValueFrom(this.api.get(this.config.endpoint))
         : this.id
@@ -162,6 +164,16 @@ export class ResourceForm extends UnsavedChangesBase implements OnInit {
       loaded[key] = rows.map((r) => ({ value: r.id, label: r[urls[key][1]] }));
     }
     this.options.set(loaded);
+  }
+
+  private async loadNextPositions() {
+    const fields = this.config.fields.filter((d) => d.nextPositionWhen);
+    if (!fields.length) return;
+    const rows = await firstValueFrom(this.api.get<any[]>(this.config.endpoint, this.config.fixed));
+    for (const d of fields) {
+      const used = rows.filter((r) => r[d.nextPositionWhen!]).map((r) => Number(r[d.key]) || 0);
+      this.nextPositions[d.key] = Math.max(0, ...used) + 1;
+    }
   }
 
   private validators(d: FieldDef): ValidatorFn[] {
@@ -201,8 +213,28 @@ export class ResourceForm extends UnsavedChangesBase implements OnInit {
       controls['ogImageId'] = new FormControl(item?.ogImageId ?? null);
     }
     const form = new FormGroup(controls);
-    this.values.set(form.getRawValue());
-    form.valueChanges.subscribe(() => this.values.set(form.getRawValue()));
+    for (const d of this.config.fields) {
+      if (!d.nextPositionWhen) continue;
+      const position = controls[d.key];
+      controls[d.nextPositionWhen].valueChanges.subscribe((on) => {
+        // Only when newly switched on, and never over a number the user typed.
+        if (on && !this.item()?.[d.nextPositionWhen!] && position.pristine) position.setValue(this.nextPositions[d.key]);
+      });
+    }
+    const refresh = () => {
+      const values = form.getRawValue();
+      this.values.set(values);
+      // A hidden field must not block saving, so it is switched off (disabled = not validated) while hidden.
+      for (const d of this.config.fields) {
+        if (!d.showIf) continue;
+        const c = controls[d.key];
+        const show = d.showIf(values);
+        if (show && c.disabled) c.enable({ emitEvent: false });
+        else if (!show && c.enabled) c.disable({ emitEvent: false });
+      }
+    };
+    refresh();
+    form.valueChanges.subscribe(refresh);
     this.form.set(form);
   }
 
@@ -210,7 +242,8 @@ export class ResourceForm extends UnsavedChangesBase implements OnInit {
   private payload(): Record<string, unknown> {
     const raw = this.form()!.getRawValue();
     const out: Record<string, unknown> = {};
-    for (const d of this.config.fields) {
+    // Hidden fields are never sent: the saved value stays as it is.
+    for (const d of this.visibleFields()) {
       const v = raw[d.key];
       switch (d.type) {
         case 'number':

@@ -9,6 +9,14 @@ import * as d from './dto';
  */
 const seoNullable = ['metaTitle', 'metaDescription'];
 
+/** Rich-text blocks are sanitised on save. Shared by the single-block PATCH and "save the whole page" (page-blocks.controller.ts). */
+export function prepareBlock(data: any, existing?: { type: string }) {
+  if (existing?.type === 'RICHTEXT' && typeof data.value === 'string') {
+    data.value = sanitizeRichText(data.value);
+  }
+  return data;
+}
+
 export const OfficesController = crudController({
   path: 'offices', model: 'office', createDto: d.OfficeDto, updateDto: d.UpdateOfficeDto, sortable: true,
   nullable: ['region', 'postalCode', 'email', 'contactAddressLines'],
@@ -33,17 +41,17 @@ export const PagesController = crudController({
 export const ContentBlocksController = crudController({
   path: 'content-blocks', model: 'contentBlock', updateDto: d.UpdateBlockDto, allowDelete: false,
   include: { media: true }, filters: ['pageKey'], orderBy: [{ pageKey: 'asc' }, { sortOrder: 'asc' }],
-  beforeSave: (data, existing) => {
-    if (existing?.type === 'RICHTEXT' && typeof data.value === 'string') {
-      data.value = sanitizeRichText(data.value);
-    }
-    return data;
-  },
+  beforeSave: prepareBlock,
 });
 
 export const HeroSlidesController = crudController({
   path: 'hero-slides', model: 'heroSlide', createDto: d.HeroSlideDto, updateDto: d.UpdateHeroSlideDto, sortable: true,
   include: { image: true }, nullable: ['accentText', 'cta1Label', 'cta1Url', 'cta2Label', 'cta2Url'],
+  // The description is optional, but its database column cannot be NULL: store an empty text instead.
+  beforeSave: (data, existing) => {
+    if (data.body === null || (!existing && data.body === undefined)) data.body = '';
+    return data;
+  },
 });
 
 export const StatsController = crudController({
@@ -55,6 +63,11 @@ export const StatsController = crudController({
 export const FeatureItemsController = crudController({
   path: 'feature-items', model: 'featureItem', createDto: d.FeatureItemDto, updateDto: d.UpdateFeatureItemDto, sortable: true,
   filters: ['group'], orderBy: [{ group: 'asc' }, { sortOrder: 'asc' }], nullable: ['subtitle'],
+  // Trust badges may be created without a text (see FeatureItemDto); the column cannot be NULL.
+  beforeSave: (data, existing) => {
+    if (!existing) data.body ??= '';
+    return data;
+  },
 });
 
 export const TeamMembersController = crudController({

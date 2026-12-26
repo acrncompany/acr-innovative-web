@@ -8,11 +8,9 @@ export interface NavCard {
   description?: string;
   icon: string;
   path: string;
-  /** Optional small number badge (e.g. unread). */
-  badge?: number;
 }
 
-/** A grid of big tappable cards, used by the landing screens (Website pages, Home sections, Settings, Dashboard). */
+/** A grid of big tappable cards, used by Settings and the Dashboard. */
 @Component({
   selector: 'app-nav-cards',
   imports: [RouterLink, MatCardModule, MatIconModule],
@@ -23,7 +21,7 @@ export interface NavCard {
           <mat-card appearance="outlined" class="card">
             <mat-icon class="ico">{{ c.icon }}</mat-icon>
             <div class="text">
-              <span class="title">{{ c.title }} @if (c.badge) { <span class="badge">{{ c.badge }}</span> }</span>
+              <span class="title">{{ c.title }}</span>
               @if (c.description) {
                 <span class="desc">{{ c.description }}</span>
               }
@@ -44,7 +42,6 @@ export interface NavCard {
     .title { font-weight: 500; }
     .desc { color: #666; font-size: 13px; }
     .chev { color: #aaa; flex: none; }
-    .badge { background: #c62828; color: #fff; border-radius: 12px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
   `,
 })
 export class NavCards {

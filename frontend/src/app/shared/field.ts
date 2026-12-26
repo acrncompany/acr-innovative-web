@@ -18,7 +18,7 @@ import { RichText } from './rich-text';
     @let c = control();
     @switch (d.type) {
       @case ('image') {
-        <app-image-field [control]="$any(c)" [label]="d.label" [hint]="d.hint ?? ''" />
+        <app-image-field [control]="$any(c)" [label]="d.label" [hint]="d.hint ?? ''" [removable]="!d.noRemove" />
       }
       @case ('icon') {
         <app-icon-field [control]="$any(c)" [label]="d.label" [hint]="d.hint ?? ''" />

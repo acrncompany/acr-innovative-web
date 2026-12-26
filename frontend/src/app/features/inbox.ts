@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -113,21 +112,14 @@ export class PurgeDialog implements OnInit {
   }
 }
 
-/** Inbox list. One component for both tabs (contact messages and job applications). */
+/** Inbox list. One component for both sidebar entries (Messages and Applications). */
 @Component({
   selector: 'app-inbox-list',
-  imports: [DatePipe, RouterLink, MatBadgeModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, PageHeader],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, PageHeader],
   template: `
-    <app-page-header title="Inbox" help="Messages from the Contact form and job applications from the website.">
+    <app-page-header [title]="kind === 'messages' ? 'Messages' : 'Applications'" [help]="kind === 'messages' ? 'Messages from the Contact form.' : 'Job applications from the website, with CVs to download.'">
       <button mat-stroked-button type="button" (click)="purge()"><mat-icon>auto_delete</mat-icon> Delete old items…</button>
     </app-page-header>
-
-    <div class="tabs">
-      <a mat-stroked-button routerLink="/inbox/messages" [class.on]="kind === 'messages'"
-        ><mat-icon>mail</mat-icon> Messages @if (counts.unreadMessages() > 0) { <span class="pill">{{ counts.unreadMessages() }} new</span> }</a>
-      <a mat-stroked-button routerLink="/inbox/applications" [class.on]="kind === 'applications'"
-        ><mat-icon>description</mat-icon> Job applications @if (counts.unreadApplications() > 0) { <span class="pill">{{ counts.unreadApplications() }} new</span> }</a>
-    </div>
 
     <mat-button-toggle-group class="filter" [value]="unreadOnly() ? 'unread' : 'all'" (change)="setUnread($event.value === 'unread')" aria-label="Show">
       <mat-button-toggle value="all">All</mat-button-toggle>
@@ -160,9 +152,6 @@ export class PurgeDialog implements OnInit {
     }
   `,
   styles: `
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .tabs .on { background: #e8f4ec; border-color: #1b7a3d; }
-    .pill { background: #c62828; color: #fff; border-radius: 10px; padding: 0 8px; font-size: 12px; margin-left: 6px; }
     .filter { margin-bottom: 16px; }
     .center { display: flex; justify-content: center; padding: 24px; }
     .empty { text-align: center; padding: 24px; color: #666; }
@@ -241,7 +230,7 @@ export class InboxList implements OnInit {
   imports: [DatePipe, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, PageHeader],
   template: `
     @if (item(); as m) {
-      <app-page-header [title]="kind === 'messages' ? m.subject : m.name" [back]="'/inbox/' + kind" [backLabel]="kind === 'messages' ? 'Messages' : 'Job applications'">
+      <app-page-header [title]="kind === 'messages' ? m.subject : m.name" [back]="'/inbox/' + kind" [backLabel]="kind === 'messages' ? 'Messages' : 'Applications'">
         <button mat-stroked-button type="button" (click)="toggleRead()"><mat-icon>{{ m.isRead ? 'mark_email_unread' : 'drafts' }}</mat-icon> {{ m.isRead ? 'Mark as unread' : 'Mark as read' }}</button>
         <button mat-stroked-button type="button" class="danger-outline" (click)="remove()"><mat-icon>delete</mat-icon> Delete</button>
       </app-page-header>

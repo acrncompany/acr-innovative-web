@@ -4,10 +4,11 @@
  * Unknown fields are stripped by the ValidationPipe (whitelist).
  */
 import { applyDecorators } from '@nestjs/common';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { PartialType } from '@nestjs/mapped-types';
 import {
-  IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min,
+  ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional,
+  IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { BlockType, FeatureGroup, MenuLocation, StatGroup, Status } from '@prisma/client';
 
@@ -80,12 +81,25 @@ export class UpdateBlockDto {
   @MediaRef() mediaId?: number;
 }
 
+/** One changed block in "save the whole page": the same rules as UpdateBlockDto, plus which block it is. */
+export class PageBlockChangeDto extends UpdateBlockDto {
+  @IsInt() @Min(1) id: number;
+}
+
+export class UpdatePageBlocksDto {
+  @IsArray() @ArrayNotEmpty() @ArrayMaxSize(200)
+  @ArrayUnique((b: PageBlockChangeDto) => b?.id, { message: 'each block may appear only once' })
+  @ValidateNested({ each: true }) @Type(() => PageBlockChangeDto)
+  blocks: PageBlockChangeDto[];
+}
+
 // ---- home page repeaters
 export class HeroSlideDto {
   @Required(300) heading: string;
   @Optional(200) accentText?: string;
   @Required(500) lead: string;
-  @Required(1000) body: string;
+  /** May be left out or empty (stored as an empty text). */
+  @Optional(1000) body?: string;
   @MediaRef() imageId?: number;
   @Optional(100) cta1Label?: string;
   @OptionalLink() cta1Url?: string;
@@ -114,7 +128,9 @@ export class FeatureItemDto {
   @FaIcon() icon?: string;
   @Required(200) title: string;
   @Optional(200) subtitle?: string;
-  @IsString() @MaxLength(2000) body: string;
+  /** Trust badges are only an icon and a title, so they may leave this out. Every other group needs it. */
+  @ValidateIf((o: FeatureItemDto) => o.group !== FeatureGroup.HOME_TRUST || (o.body !== undefined && o.body !== null))
+  @IsString() @MaxLength(2000) body?: string;
   @IsOptional() @IsEnum(Status) status?: Status;
   @OptionalInt() sortOrder?: number;
 }

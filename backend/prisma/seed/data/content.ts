@@ -95,33 +95,44 @@ export const pages: { key: string; title: string; slug: string; metaTitle?: stri
   { key: 'contact', title: 'Contact', slug: 'contact' },
 ];
 
+// Four slides: one-word heading + one short sub heading (the "lead"). Background
+// images are placeholders; swap them in the admin (Hero slides) later.
 export const heroSlides = [
   {
-    heading: 'Advisory that Goes',
-    accentText: 'Beyond Numbers.',
-    lead: 'From Compliance to Clarity. From Data to Decisions.',
-    body: 'Integrated financial, regulatory, and business consulting for startups, SMEs, and enterprises across India and the UAE.',
-    image: { file: 'banner111.webp', alt: 'ACR Innovative Management Services — Advisory firm' },
-    cta1Label: 'Explore Services', cta1Url: '/services',
-    cta2Label: 'Get in Touch', cta2Url: '/contact',
+    heading: 'Management',
+    accentText: null,
+    lead: 'Strategy, governance and operations that keep your business moving forward.',
+    body: '',
+    image: { file: 'banner111.webp', alt: 'ACR Innovative — Management advisory' },
+    cta1Label: null, cta1Url: null,
+    cta2Label: null, cta2Url: null,
   },
   {
-    heading: '25+ Years of Trusted\nFinancial Expertise.',
+    heading: 'Legal',
     accentText: null,
-    lead: 'Statutory audits, GST compliance, tax planning — handled by qualified CAs with deep sectoral knowledge.',
-    body: 'Over 2,000 businesses across Kerala and the UAE rely on ACR for clarity, compliance, and confident decision-making.',
-    image: { file: 'banner2.webp', alt: '25 years of trusted financial expertise' },
-    cta1Label: 'About ACR', cta1Url: '/about',
-    cta2Label: 'Our Services', cta2Url: '/services',
+    lead: 'Company law, contracts and regulatory compliance handled with care.',
+    body: '',
+    image: { file: 'banner2.webp', alt: 'ACR Innovative — Legal services' },
+    cta1Label: null, cta1Url: null,
+    cta2Label: null, cta2Url: null,
   },
   {
-    heading: 'Where Indian Expertise\nMeets Global Standards.',
+    heading: 'Tech',
     accentText: null,
-    lead: 'Integrated advisory for businesses operating across India and the UAE.',
-    body: 'Regulatory compliance, business structuring, and financial governance — seamlessly coordinated across both jurisdictions.',
-    image: { file: 'banner33.webp', alt: 'ACR — India and UAE advisory presence' },
-    cta1Label: 'Talk to Our Experts', cta1Url: '/contact',
-    cta2Label: 'How We Work', cta2Url: '/how-we-work',
+    lead: 'Digital tools and systems that make your business faster and smarter.',
+    body: '',
+    image: { file: 'banner33.webp', alt: 'ACR Innovative — Technology solutions' },
+    cta1Label: null, cta1Url: null,
+    cta2Label: null, cta2Url: null,
+  },
+  {
+    heading: 'Education',
+    accentText: null,
+    lead: 'Training and learning programmes that build skilled, future-ready teams.',
+    body: '',
+    image: { file: 'banner111.webp', alt: 'ACR Innovative — Education and training' },
+    cta1Label: null, cta1Url: null,
+    cta2Label: null, cta2Url: null,
   },
 ];
 

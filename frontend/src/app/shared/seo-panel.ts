@@ -1,7 +1,7 @@
 import { Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { catchError, debounceTime, merge, of, startWith, switchMap, tap } from 'rxjs';
@@ -19,20 +19,17 @@ interface Preview {
 }
 
 /**
- * "Search engines & sharing" panel, shown under every content form.
- * Expects the form to have the controls: metaTitle, metaDescription, ogImageId (+ slug for services / articles / jobs).
+ * "Search engines & sharing" panel, closed until clicked, shown under the service and article forms.
+ * Expects the form to have the controls: metaTitle, metaDescription, ogImageId and slug.
  * The Google preview comes from the server (/seo/preview), which applies the SAME rules as the public website.
  */
 @Component({
   selector: 'app-seo-panel',
-  imports: [ReactiveFormsModule, MatCardModule, MatFormFieldModule, MatInputModule, ImageField],
+  imports: [ReactiveFormsModule, MatExpansionModule, MatFormFieldModule, MatInputModule, ImageField],
   template: `
-    <mat-card appearance="outlined" class="seo">
-      <mat-card-header>
-        <mat-card-title>Search engines &amp; sharing</mat-card-title>
-        <mat-card-subtitle>How this page appears on Google and when shared on WhatsApp, LinkedIn or Facebook.</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
+    <mat-expansion-panel class="seo">
+      <mat-expansion-panel-header><mat-panel-title>Search engines &amp; sharing</mat-panel-title></mat-expansion-panel-header>
+      <p class="intro">How this page appears on Google and when shared on WhatsApp, LinkedIn or Facebook.</p>
         @if (preview(); as p) {
           <div class="serp" aria-label="Google preview">
             <div class="url">{{ p.url }}</div>
@@ -41,13 +38,11 @@ interface Preview {
           </div>
         }
 
-        @if (hasSlug()) {
-          <mat-form-field appearance="outline" class="full">
-            <mat-label>Web address</mat-label>
-            <input matInput [formControl]="ctl('slug')" maxlength="270" placeholder="Created from the title" />
-            <mat-hint>Created from the title automatically. Change it only if you need to. Use letters, numbers and dashes.</mat-hint>
-          </mat-form-field>
-        }
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Web address</mat-label>
+          <input matInput [formControl]="ctl('slug')" maxlength="270" placeholder="Created from the title" />
+          <mat-hint>Created from the title automatically. Change it only if you need to. Use letters, numbers and dashes.</mat-hint>
+        </mat-form-field>
 
         <mat-form-field appearance="outline" class="full">
           <mat-label>Page title for Google</mat-label>
@@ -61,12 +56,12 @@ interface Preview {
           <mat-hint [class.over]="descLen() > 160">{{ descLen() }} / 160 characters{{ descLen() === 0 ? ' · leave empty to use the automatic text' : descLen() > 160 ? ' · a bit long, Google may cut it' : '' }}</mat-hint>
         </mat-form-field>
 
-        <app-image-field [control]="imageCtl()" label="Picture when shared" hint="Shown when the page link is shared. If empty, the default sharing picture from Settings is used." />
-      </mat-card-content>
-    </mat-card>
+        <app-image-field [control]="imageCtl()" label="Picture when shared" hint="Shown when the page link is shared. If empty, the website’s default sharing picture is used." />
+    </mat-expansion-panel>
   `,
   styles: `
     .seo { margin-top: 20px; }
+    .intro { color: #666; font-size: 13px; margin: 0; }
     .full { width: 100%; margin-top: 8px; }
     .serp { border: 1px solid #dadce0; border-radius: 8px; padding: 12px 14px; margin: 12px 0 8px; background: #fff; max-width: 640px; }
     .serp .url { color: #1e7a34; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,13 +72,10 @@ interface Preview {
 })
 export class SeoPanel implements OnInit {
   readonly form = input.required<FormGroup>();
-  readonly kind = input.required<'page' | 'service' | 'post' | 'job'>();
-  /** For fixed pages: home, about, ... */
-  readonly pageKey = input('');
+  readonly kind = input.required<'service' | 'post'>();
   /** Form control holding the item's title / the field used as fallback description. */
   readonly titleKey = input('title');
   readonly textKey = input('');
-  readonly hasSlug = input(false);
 
   private readonly api = inject(Api);
   private readonly destroyRef = inject(DestroyRef);
@@ -112,7 +104,6 @@ export class SeoPanel implements OnInit {
         return this.api
           .post<Preview>('/seo/preview', {
             kind: this.kind(),
-            pageKey: this.pageKey() || undefined,
             title: f.controls[this.titleKey()]?.value || undefined,
             metaTitle: f.controls['metaTitle']?.value || undefined,
             metaDescription: f.controls['metaDescription']?.value || undefined,

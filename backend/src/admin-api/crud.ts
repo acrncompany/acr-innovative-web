@@ -40,6 +40,21 @@ export type CrudOptions = {
   beforeSave?: (data: any, existing?: any) => any;
 };
 
+/** Turn database errors into messages the founder can understand. */
+export function failWith(e: unknown, action: 'save' | 'delete'): never {
+  if (e instanceof Prisma.PrismaClientKnownRequestError) {
+    if (e.code === 'P2002') throw new ConflictException('Another item already uses this value (it must be unique).');
+    if (e.code === 'P2003') {
+      throw action === 'delete'
+        ? new ConflictException('This item is still used somewhere else, so it cannot be deleted.')
+        : new BadRequestException('A linked item (image, category...) does not exist.');
+    }
+    if (e.code === 'P2025') throw new NotFoundException();
+  }
+  if (e instanceof Prisma.PrismaClientValidationError) throw new BadRequestException('Invalid value.');
+  throw e;
+}
+
 /**
  * Builds a standard admin controller (list, get, create, update, delete, reorder) for one table.
  * All of them live under /api/admin and are protected by the global AdminGuard.
@@ -59,21 +74,6 @@ export function crudController(o: CrudOptions) {
 
     private view(row: any) {
       return o.viewUrl ? { ...row, viewUrl: o.viewUrl(row) } : row;
-    }
-
-    /** Turn database errors into messages the founder can understand. */
-    private fail(e: unknown, action: 'save' | 'delete'): never {
-      if (e instanceof Prisma.PrismaClientKnownRequestError) {
-        if (e.code === 'P2002') throw new ConflictException('Another item already uses this value (it must be unique).');
-        if (e.code === 'P2003') {
-          throw action === 'delete'
-            ? new ConflictException('This item is still used somewhere else, so it cannot be deleted.')
-            : new BadRequestException('A linked item (image, category...) does not exist.');
-        }
-        if (e.code === 'P2025') throw new NotFoundException();
-      }
-      if (e instanceof Prisma.PrismaClientValidationError) throw new BadRequestException('Invalid value.');
-      throw e;
     }
 
     private async prepare(input: any, existing?: any) {
@@ -106,7 +106,7 @@ export function crudController(o: CrudOptions) {
         const rows = await this.db.findMany({ where, orderBy, include: o.include });
         return rows.map((r: any) => this.view(r));
       } catch (e) {
-        return this.fail(e, 'save');
+        return failWith(e, 'save');
       }
     }
 
@@ -117,7 +117,7 @@ export function crudController(o: CrudOptions) {
       if (!o.sortable) throw new MethodNotAllowedException();
       await this.prisma.$transaction(
         dto.ids.map((id, i) => this.db.update({ where: { id }, data: { sortOrder: i + 1 } })),
-      ).catch((e) => this.fail(e, 'save'));
+      ).catch((e) => failWith(e, 'save'));
     }
 
     @Get(':id')
@@ -134,7 +134,7 @@ export function crudController(o: CrudOptions) {
         const row = await this.db.create({ data: await this.prepare(dto), include: o.include });
         return this.view(row);
       } catch (e) {
-        return this.fail(e, 'save');
+        return failWith(e, 'save');
       }
     }
 
@@ -146,7 +146,7 @@ export function crudController(o: CrudOptions) {
         const row = await this.db.update({ where: { id }, data: await this.prepare(dto, existing), include: o.include });
         return this.view(row);
       } catch (e) {
-        return this.fail(e, 'save');
+        return failWith(e, 'save');
       }
     }
 
@@ -157,7 +157,7 @@ export function crudController(o: CrudOptions) {
       try {
         await this.db.delete({ where: { id } });
       } catch (e) {
-        this.fail(e, 'delete');
+        failWith(e, 'delete');
       }
     }
   }

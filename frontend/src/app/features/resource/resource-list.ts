@@ -17,6 +17,7 @@ import { iconByClass, iconChar } from '../../core/icons';
 import { NotifyService } from '../../core/notify.service';
 import { RESOURCES, ResourceConfig } from '../../core/resources';
 import { PageHeader } from '../../shared/page-header';
+import { SectionTabs } from '../../shared/section-tabs';
 
 interface Group {
   title: string;
@@ -29,13 +30,15 @@ interface Group {
  */
 @Component({
   selector: 'app-resource-list',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, MatSelectModule, PageHeader],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, RouterLink, MatButtonModule, MatButtonToggleModule, MatCardModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, MatSelectModule, PageHeader, SectionTabs],
   template: `
+    @if (config.tabs; as tabs) {
+      <app-section-tabs [tabs]="tabs" [current]="config.basePath" />
+    }
     <app-page-header [title]="config.title" [help]="config.help ?? ''" [back]="config.backPath ?? ''" [backLabel]="config.backLabel ?? ''">
-      @for (l of config.links ?? []; track l.path) {
-        <a mat-stroked-button [routerLink]="l.path"><mat-icon>{{ l.icon }}</mat-icon> {{ l.label }}</a>
+      @if (!config.noCreate) {
+        <a mat-flat-button [routerLink]="config.basePath + '/new'"><mat-icon>add</mat-icon> Add {{ config.singular }}</a>
       }
-      <a mat-flat-button [routerLink]="config.basePath + '/new'"><mat-icon>add</mat-icon> Add {{ config.singular }}</a>
     </app-page-header>
 
     @if (config.list.filter === 'status') {
@@ -252,6 +255,14 @@ export class ResourceList implements OnInit {
   async toggle(r: any) {
     const status = r.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
     try {
+      if (status === 'DRAFT' && this.config.keepOneVisible) {
+        // Ask the server, not the screen: another tab may have hidden items since this list was opened.
+        const rows = await firstValueFrom(this.api.get<any[]>(this.config.endpoint, this.config.fixed));
+        if (!rows.some((x) => x.id !== r.id && x.status === 'PUBLISHED')) {
+          this.notify.error(`This is the only visible ${this.config.singular}, so it cannot be hidden. Show another ${this.config.singular} first.`);
+          return;
+        }
+      }
       const updated = await firstValueFrom(this.api.patch(`${this.config.endpoint}/${r.id}`, { status }));
       this.items.update((list) => list.map((x) => (x.id === r.id ? { ...x, ...updated } : x)));
       this.notify.success(status === 'PUBLISHED' ? 'Now visible on the website' : 'Now hidden from the website');

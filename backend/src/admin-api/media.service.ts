@@ -85,15 +85,18 @@ export class MediaService {
       p.post.findMany({ where: { OR: [{ coverId: id }, { ogImageId: id }, { body: embedded }] } }),
       p.job.findMany({ where: { OR: [{ ogImageId: id }, { description: embedded }] } }),
     ]);
-    add('Site settings', settings, () => 'Logo / favicon / share image', () => '/settings');
+    // adminPath = a screen of the Angular admin (frontend/src/app/app.routes.ts and core/resources.ts). Keep them in step.
+    const isLogo = (r: any) => r.logoId === id || r.footerLogoId === id || r.faviconId === id;
+    add('Site settings', settings.filter(isLogo), () => 'Logo / browser icon', () => '/settings/contact');
+    add('Site settings', settings.filter((r) => r.defaultOgImageId === id), () => 'Default sharing picture', () => '/settings/general');
     add('Page SEO', pages, (r) => r.title, (r) => `/pages/${r.key}`);
     add('Page content', blocks, (r) => `${r.pageKey}: ${r.label}`, (r) => `/pages/${r.pageKey}`);
-    add('Hero slide', slides, (r) => r.heading.replace(/\n/g, ' '), (r) => `/hero-slides/${r.id}`);
-    add('Statistic', stats, (r) => r.label, (r) => `/stats/${r.id}`);
-    add('Team member', team, (r) => r.name, (r) => `/team/${r.id}`);
+    add('Hero slide', slides, (r) => r.heading.replace(/\n/g, ' '), (r) => `/lists/slides/${r.id}`);
+    add('Statistic', stats, (r) => r.label, (r) => `/lists/${r.group === 'HOME' ? 'home-stats' : 'about-stats'}/${r.id}`);
+    add('Team member', team, (r) => r.name, (r) => `/lists/team/${r.id}`);
     add('Service', services, (r) => r.title, (r) => `/services/${r.id}`);
-    add('Insight post', posts, (r) => r.title, (r) => `/posts/${r.id}`);
-    add('Job', jobs, (r) => r.title, (r) => `/jobs/${r.id}`);
+    add('Insight post', posts, (r) => r.title, (r) => `/insights/${r.id}`);
+    add('Job', jobs, (r) => r.title, (r) => `/careers/${r.id}`);
     return out;
   }
 

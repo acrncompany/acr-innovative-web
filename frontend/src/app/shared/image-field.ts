@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { Media, MediaService } from '../core/media.service';
 import { MediaPickerDialog } from './media-picker.dialog';
 
-/** A picture field: shows the current picture, "Choose picture" opens the picker, "Remove" clears it. The control holds the Media id. */
+/** A picture field: shows the current picture, "Choose picture" opens the picker, "Remove" (if allowed) clears it. The control holds the Media id. */
 @Component({
   selector: 'app-image-field',
   imports: [MatButtonModule, MatIconModule],
@@ -32,7 +32,7 @@ import { MediaPickerDialog } from './media-picker.dialog';
             <button mat-stroked-button type="button" (click)="choose()">
               <mat-icon>photo_library</mat-icon> {{ media() ? 'Change picture' : 'Choose picture' }}
             </button>
-            @if (media()) {
+            @if (media() && removable()) {
               <button mat-button type="button" (click)="clear()"><mat-icon>close</mat-icon> Remove</button>
             }
           </div>
@@ -60,6 +60,8 @@ export class ImageField implements OnInit {
   readonly control = input.required<FormControl<number | null>>();
   readonly label = input('Picture');
   readonly hint = input('');
+  /** false = no "Remove" button, the picture can only be changed. */
+  readonly removable = input(true);
 
   private readonly dialog = inject(MatDialog);
   private readonly mediaService = inject(MediaService);

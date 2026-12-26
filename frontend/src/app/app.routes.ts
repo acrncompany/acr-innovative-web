@@ -21,22 +21,26 @@ const resourceRoutes: Routes = Object.values(RESOURCES)
     if (r.singleton) return [{ path, loadComponent: form, data, canDeactivate: [unsavedChangesGuard] }];
     return [
       { path, loadComponent: () => import('./features/resource/resource-list').then((m) => m.ResourceList), data },
-      { path: `${path}/new`, loadComponent: form, data, canDeactivate: [unsavedChangesGuard] },
+      // Without "new", /<basePath>/new would be read as an id, so it goes back to the list instead.
+      r.noCreate
+        ? { path: `${path}/new`, redirectTo: r.basePath }
+        : { path: `${path}/new`, loadComponent: form, data, canDeactivate: [unsavedChangesGuard] },
       { path: `${path}/:id`, loadComponent: form, data, canDeactivate: [unsavedChangesGuard] },
     ];
   });
 
 export const routes: Routes = [
-  { path: 'login', loadComponent: () => import('./features/login').then((m) => m.Login), title: 'Log in · Website editor' },
+  { path: 'login', loadComponent: () => import('./features/login').then((m) => m.Login), title: 'Log in · ACR Innovative' },
   {
     path: '',
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     canActivate: [authGuard],
+    title: 'ACR Innovative', // browser tab title for every admin screen (also resets it after the login page)
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./features/landings').then((m) => m.DashboardPage) },
-      { path: 'pages', pathMatch: 'full', loadComponent: () => import('./features/landings').then((m) => m.PagesLanding) },
+      { path: 'pages', pathMatch: 'full', redirectTo: 'pages/home' },
       { path: 'pages/:key', loadComponent: () => import('./features/page-editor').then((m) => m.PageEditor), canDeactivate: [unsavedChangesGuard] },
-      { path: 'home-sections', loadComponent: () => import('./features/landings').then((m) => m.HomeSections) },
+      { path: 'home-sections', redirectTo: 'pages/home' }, // old address
       { path: 'settings', pathMatch: 'full', loadComponent: () => import('./features/landings').then((m) => m.SettingsLanding) },
       { path: 'settings/images', loadComponent: () => import('./features/media-library').then((m) => m.MediaLibrary) },
       { path: 'settings/account', loadComponent: () => import('./features/account').then((m) => m.Account), canDeactivate: [unsavedChangesGuard] },
